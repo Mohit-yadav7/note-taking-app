@@ -1,0 +1,82 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String     @id @default(uuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  deletedAt    DateTime?
+  notes        Note[]
+  auditLogs    AuditLog[]
+
+  @@index([email])
+}
+
+model Note {
+  id         String      @id @default(uuid())
+  title      String
+  content    String
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  deletedAt  DateTime?
+  shareLinks ShareLink[]
+  auditLogs  AuditLog[]
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model ShareLink {
+  id              String     @id @default(uuid())
+  noteId          String
+  note            Note       @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  token           String     @unique
+  shareType       String     // "ONE_TIME" | "TIME_BASED"
+  accessType      String     // "PUBLIC" | "PASSWORD"
+  passwordHash    String?
+  displayPassword String?    // Plaintext key for owner visibility
+  expiresAt       DateTime?
+  isRevoked       Boolean    @default(false)
+  isUsed          Boolean    @default(false)
+  usedAt          DateTime?
+  viewCount       Int        @default(0)
+  failedAttempts  Int        @default(0)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  deletedAt       DateTime?
+  auditLogs       AuditLog[]
+
+  @@index([token])
+  @@index([noteId])
+  @@index([expiresAt])
+  @@index([isRevoked, isUsed])
+}
+
+model AuditLog {
+  id          String     @id @default(uuid())
+  action      String     // "NOTE_CREATED" | "LINK_VIEWED" | "PASSWORD_FAILED" | "LINK_REVOKED"
+  ipAddress   String?
+  userAgent   String?
+  userId      String?
+  user        User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  noteId      String?
+  note        Note?      @relation(fields: [noteId], references: [id], onDelete: SetNull)
+  shareLinkId String?
+  shareLink   ShareLink? @relation(fields: [shareLinkId], references: [id], onDelete: SetNull)
+  metadata    String?    // JSON stringified payload
+  createdAt   DateTime   @default(now())
+
+  @@index([action])
+  @@index([createdAt])
+}
